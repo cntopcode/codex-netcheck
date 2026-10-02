@@ -17,14 +17,20 @@ interface CliOptions {
   watch?: string;
   color: boolean;
   claude?: boolean;
+  grokBot?: boolean;
+  grok?: boolean;
+  grokBotHost?: string;
   includeSensitive?: boolean;
 }
 
 const program = new Command()
   .name('codex-netcheck')
-  .description('诊断影响 OpenAI 和 Codex 的 DNS、TLS、HTTPS、WebSocket、代理及路由问题')
+  .description('诊断 OpenAI/Codex 网络问题，可追加 Claude 与 Grok Bot 检查')
   .version(VERSION)
   .option('--claude', '在 OpenAI/Codex 之外，同时检查 Claude/Anthropic 连接')
+  .option('--grok-bot', '追加 Grok Bot 桌面应用的聊天、登录与云电脑 DNS 检查')
+  .option('--grok', '--grok-bot 的简写')
+  .option('--grok-bot-host <hostname>', '追加实际云电脑域名检查（自动启用 Grok Bot）')
   .addOption(new Option('--proxy <url>', '显式使用 HTTP/HTTPS/SOCKS 代理').conflicts('direct'))
   .addOption(new Option('--direct', '忽略显式代理，检查直连/TUN 路径').conflicts('proxy'))
   .option('--json', '以 JSON 输出')
@@ -61,6 +67,8 @@ async function runOnce() {
     timeoutMs,
     includeSensitive: options.includeSensitive ?? false,
     includeClaude: options.claude ?? false,
+    includeGrokBot: options.grokBot || options.grok || !!options.grokBotHost,
+    grokBotHost: options.grokBotHost,
     language: 'zh',
     proxy: options.proxy,
     direct: options.direct,

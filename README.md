@@ -91,6 +91,21 @@ npx codex-netcheck@latest --claude
 
 Claude mode checks `api.anthropic.com` and `claude.ai` across DNS, route, TCP, TLS, and HTTPS. It does not add a Claude WebSocket probe because Anthropic does not publish a stable client WSS endpoint for this purpose.
 
+## Grok Bot desktop checks (0.3.0)
+
+```bash
+codex-netcheck --grok-bot
+codex-netcheck --grok  # alias
+codex-netcheck --claude --grok-bot --report report.md
+codex-netcheck --grok-bot-host <computer>.<cluster>.cursorvm.com --report report.json
+```
+
+Build and install this version from source to use these flags. Grok Bot uses Cursor services, so a probe of the ordinary xAI inference API does not establish Bot connectivity. See the [Grok Bot proxy guide](https://docs.x.ai/grok-bot/proxies) and [Cursor network configuration](https://cursor.com/docs/enterprise/network-configuration).
+
+The checks cover DNS, route, TCP, TLS, and HTTPS for `api2.cursor.sh`, `authenticator.cursor.sh`, `prod.authentication.cursor.sh`, `accounts.x.ai`, and `accounts.spacex.ai`. The last two cover the sign-in rollout starting September 30. The official `test.us9.cursorvm.com` example is used for DNS only. Supplying an actual nested computer hostname replaces that sample and adds route, TCP, TLS, and HTTPS checks for your computer.
+
+These probes reuse the selected proxy, NO_PROXY behavior, timeouts, retries, certificate validation, redaction, and reports. They send no credentials and create no tasks. Root-path HTTP 401/403/404/405 responses establish only a TLS/HTTP response; proxy rejection still fails. Login, HTTP/2/SSE streaming, authenticated computer sessions, and actual Bot tasks are not verified. The WebSocket probe remains OpenAI-only. Pass only the hostname, never an authenticated session URL.
+
 ## Privacy and security
 
 - No OpenAI or Anthropic API key is required or sent.

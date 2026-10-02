@@ -102,6 +102,27 @@ npx codex-netcheck@latest --claude
 
 Claude 模式会对 `api.anthropic.com` 和 `claude.ai` 执行 DNS、路由、TCP、TLS 与 HTTPS 检查。由于 Anthropic 没有为此场景公开稳定的客户端 WSS 端点，因此不会添加虚假的 Claude WebSocket 探测。
 
+## Grok Bot 桌面应用（0.3.0）
+
+```bash
+# 在 OpenAI/Codex 之外追加 Grok Bot；--grok 是简写
+codex-netcheck --grok-bot
+codex-netcheck --grok
+# 三者一起检查并保存报告
+codex-netcheck --claude --grok-bot --report report.md
+# 已知实际云电脑域名时，追加该机器的网络检查
+codex-netcheck --grok-bot-host <computer>.<cluster>.cursorvm.com --report report.json
+```
+
+此处 Grok Bot 指桌面应用。按 [Grok Bot 官方网络文档](https://docs.x.ai/grok-bot/proxies)，聊天与认证使用 Cursor 服务，云电脑使用嵌套的 `*.*.cursorvm.com` 域名，不能用普通 `api.x.ai` 探针代替。
+
+- 对 `api2.cursor.sh`、`authenticator.cursor.sh`、`prod.authentication.cursor.sh`、`accounts.x.ai`、`accounts.spacex.ai` 执行 DNS、路由、TCP、TLS 和 HTTPS 检查。后两个域名依据 [Cursor 登录与网络配置](https://cursor.com/docs/enterprise/network-configuration)，覆盖 9 月 30 日起的新登录入口。
+- 默认只对官方示例 `test.us9.cursorvm.com` 检查 DNS，并明确标注为示例。指定实际云电脑域名后，改为检查该域名的 DNS、路由、TCP、TLS 和 HTTPS；不自动读取应用的会话或认证信息。
+- 复用 `--proxy`、`--direct`、系统代理、NO_PROXY、重试、超时、脱敏和报告功能。只接受云电脑域名，不接受含协议、路径、Cookie 或令牌的完整链接。
+- 根路径可能返回 401/403/404/405，这仅表示完成 TLS 并收到 HTTP 响应；代理自身的拒绝仍算失败。未验证登录权限、HTTP/2/SSE 流式传输、实际云电脑会话或 Bot 任务。现有 WebSocket 检查仍只针对 OpenAI。
+
+源码构建并全局安装后即可使用新增参数。不会读取 Grok Bot 凭据、调用模型或创建任务。
+
 ## 隐私与安全
 
 - 不需要也不会读取 OpenAI 或 Anthropic API Key。
@@ -167,5 +188,5 @@ TCP 项检查代理入口；TLS、HTTPS 和 WSS 项通过同一代理建立目�
 npm ci
 npm run build
 npm pack
-npm install -g ./codex-netcheck-0.2.1.tgz
+npm install -g ./codex-netcheck-0.3.0.tgz
 ```

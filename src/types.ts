@@ -29,6 +29,8 @@ export interface RunOptions {
   timeoutMs: number;
   includeSensitive: boolean;
   includeClaude?: boolean;
+  includeGrokBot?: boolean;
+  grokBotHost?: string;
   language: 'zh' | 'en';
 }
 

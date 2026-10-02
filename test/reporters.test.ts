@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderMarkdown } from '../src/reporters/markdown.js';
+import { renderText } from '../src/reporters/text.js';
 import type { DiagnosticReport } from '../src/types.js';
 
 const report: DiagnosticReport = {
@@ -44,5 +45,16 @@ describe('renderMarkdown', () => {
     };
 
     expect(renderMarkdown(claudeReport)).toContain('# OpenAI/Codex + Claude 网络诊断报告');
+  });
+
+  it.each([false, true])('文本和 Markdown 标题包含 Grok Bot（Claude=%s）', (claude) => {
+    const selected: DiagnosticReport = { ...report, results: [
+      { id: 'grok-bot-scope', category: 'environment', name: 'Grok Bot 检查范围', status: 'skip', summary: '未验证实际任务' },
+      ...(claude ? [{ ...report.results[0]!, id: 'https-claude-api' }] : []),
+    ] };
+    const title = `OpenAI/Codex${claude ? ' + Claude' : ''} + Grok Bot 网络诊断`;
+    expect(renderText(selected, false)).toContain(title);
+    expect(renderMarkdown(selected)).toContain(title);
+    expect(renderMarkdown(selected)).toContain('未验证实际任务');
   });
 });
