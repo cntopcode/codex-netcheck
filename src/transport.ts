@@ -34,12 +34,15 @@ export function requestHttps(target: string, route: ProxyRoute, timeoutMs: numbe
     }
     request.on('socket', (socket) => {
       if (!(socket instanceof tls.TLSSocket)) return;
-      socket.once('secureConnect', () => {
+      const recordTls = () => {
         const certificate = socket.getPeerCertificate();
         metadata = { protocol: socket.getProtocol(), cipher: socket.getCipher()?.name,
           authorized: socket.authorized, validTo: certificate.valid_to, issuer: certificate.issuer?.O };
         if (tlsOnly) finish(undefined, { status: 0, headers: {}, tls: metadata });
-      });
+      };
+      // 代理在交接前已完成握手；直连则需要等待 secureConnect。
+      if (socket.authorized) recordTls();
+      else socket.once('secureConnect', recordTls);
     });
     request.once('response', (response) => {
       const status = response.statusCode ?? 0;

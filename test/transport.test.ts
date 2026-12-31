@@ -15,7 +15,7 @@ let server: https.Server;
 let proxy: http.Server;
 let websocket: WebSocketServer;
 let proxyPort: number;
-let mode: 'allow' | 'reject' | 'hang' = 'allow';
+let mode: 'allow' | 'reject' | 'hang' | 'tls-hang' = 'allow';
 let rejection = 407;
 const sockets = new Set<net.Socket>();
 const destinations: string[] = [];
@@ -42,6 +42,11 @@ beforeAll(async () => {
   proxy.on('connect', (request, socket, head) => {
     destinations.push(request.url!);
     if (mode === 'hang') return;
+    if (mode === 'tls-hang') {
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      socket.resume();
+      return;
+    }
     if (mode === 'reject') { socket.end(`HTTP/1.1 ${rejection} Proxy Denied\r\nContent-Length: 0\r\n\r\n`); return; }
     const upstream = net.connect(tlsPort, '127.0.0.1', () => {
       socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
@@ -73,6 +78,26 @@ async function child(script: string, trust = true) {
 }
 
 describe('真实本地 CONNECT 代理回归', () => {
+  it('代理只在 TLS 验证完成后才把连接交给 HTTP 客户端', async () => {
+    mode = 'allow';
+    const result = await child(`
+      import https from 'node:https';
+      import { createProxyAgent } from './src/proxy.ts';
+      const agent = createProxyAgent(route, 1000);
+      let ready = false;
+      const status = await new Promise((resolve, reject) => {
+        const req = https.request('https://unresolvable.invalid/', { agent, method: 'HEAD' });
+        req.once('socket', socket => { ready = socket.authorized === true; });
+        req.once('error', reject);
+        req.once('response', res => { res.resume(); resolve(res.statusCode); });
+        req.end();
+      });
+      agent.destroy();
+      console.log(JSON.stringify({ ready, status }));
+    `);
+    expect(result).toEqual({ ready: true, status: 401 });
+  });
+
   it('TLS、HTTPS、WSS 使用代理解析域名并完成握手', async () => {
     mode = 'allow';
     const result = await child(`
@@ -135,5 +160,19 @@ describe('真实本地 CONNECT 代理回归', () => {
       catch (error) { console.log(JSON.stringify({ message: error.message })); }
     `);
     expect(result.message).toMatch(/超时|aborted/);
+  });
+  it('CONNECT 成功后 TLS 无响应时，HTTPS 和 WSS 都按时释放连接', async () => {
+    mode = 'tls-hang';
+    const result = await child(`
+      import { checkWebSocket } from './src/checks/websocket.ts';
+      import { WEBSOCKET_TARGET } from './src/constants.ts';
+      WEBSOCKET_TARGET.url = 'wss://unresolvable.invalid/';
+      const error = await requestHttps('https://unresolvable.invalid/', route, 120)
+        .then(() => null, err => err.message);
+      const ws = await checkWebSocket({ options: { timeoutMs: 120 }, dnsAddresses: new Map(), proxyPolicy: { route, bypass: [] } });
+      console.log(JSON.stringify({ error, status: ws.status }));
+    `);
+    expect(result.error).toMatch(/超时|aborted/);
+    expect(result.status).toBe('fail');
   });
 });

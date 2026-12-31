@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import tls from 'node:tls';
 import { promisify } from 'node:util';
 import os from 'node:os';
 import { HttpsProxyAgent } from 'https-proxy-agent';
@@ -94,7 +96,24 @@ export function proxyResolvesDns(route: ProxyRoute): boolean {
 }
 export function createProxyAgent(route: ProxyRoute, timeoutMs: number, signal?: AbortSignal) {
   if (!route.url) return undefined;
-  return route.url.startsWith('socks')
+  const agent = route.url.startsWith('socks')
     ? new SocksProxyAgent(route.url, { timeout: timeoutMs, socketOptions: { signal } })
     : new HttpsProxyAgent(route.url, { timeout: timeoutMs, signal });
+  // 隧道的 TCP 已连通并不代表 TLS 已就绪。先完成握手，避免 Node 把握手数据当作空闲连接的残留数据。
+  const connect = agent.connect.bind(agent);
+  agent.connect = async (request, options) => {
+    const socket = await connect(request, options);
+    // CONNECT 被拒绝时代理库会返回普通 socket，用它向上层传递原始 HTTP 错误。
+    if (!(socket instanceof tls.TLSSocket) || socket.authorized) return socket;
+    try {
+      // 底层连接已经绑定 signal。这里保留错误监听，直到 TLS 收到中止错误。
+      await once(socket, 'secureConnect');
+      if (!socket.authorized) throw new Error('代理隧道目标 TLS 证书验证失败');
+      return socket;
+    } catch (error) {
+      socket.destroy();
+      throw error;
+    }
+  };
+  return agent;
 }

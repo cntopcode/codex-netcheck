@@ -1,6 +1,6 @@
 {
   "name": "codex-netcheck",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Diagnose DNS, TCP, TLS, HTTPS, WebSocket, proxy, and routing issues affecting OpenAI, Codex, Claude, and Grok Bot.",
   "type": "module",
   "bin": {
